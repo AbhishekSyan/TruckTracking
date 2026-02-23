@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+
+{% block title %}Exit Officer Dashboard{% endblock %}
+
+{% block content %}
+<style>
+/* ----------- PANEL & GENERAL STYLES ----------- */
+.exit-title { font-size: 18px; font-weight: 600; padding: 10px; border-bottom: 1px solid #cfcfcf; background: #f4f6f9; }
+.panel { border: 1px solid #cfcfcf; margin-top: 12px; background: #f9f9f9; }
+.panel-header { padding: 6px 10px; font-weight: 600; border-bottom: 1px solid #cfcfcf; }
+.panel-header.blue { background: #2f6fb2; color: #fff; }
+.row { display: flex; align-items: center; padding: 6px 10px; border-bottom: 1px solid #dcdcdc; }
+.row:last-child { border-bottom: none; }
+.row label { width: 160px; font-weight: 500; }
+.row input, .row select { flex: 1; padding: 4px 6px; border: 1px solid #bdbdbd; font-size: 13px; background: #fff; }
+.row input.danger { color: #c0392b; font-weight: 600; }
+.button-row { display: flex; justify-content: right; padding: 8px 10px; background: #eef1f6; }
+.btn-blue { background: #3b6fb6; color: #fff; border: 1px solid #2d5fa3; padding: 6px 16px; margin-right: 5px; border-radius: 3px; font-weight: 600; cursor: pointer; }
+.btn-green { background: #4c9a57; color: #fff; border: 1px solid #3d8448; border-radius: 3px; padding: 6px 16px; font-weight: 600; cursor: pointer; }
+.btn-blue.small { padding: 4px 12px; font-size: 12px; }
+
+/* ----------- WEIGHING SLIP TABLE ----------- */
+.weighing-slip { border: 1px solid #c9cdd4; background: #f6f7fb; font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; }
+/* Scrollable table wrapper only */
+.ws-wrapper { max-height: 400px; overflow-y: auto; overflow-x: auto; }
+
+/* Grid columns for table */
+.ws-header, .ws-row { display: grid; grid-template-columns: 
+    40px       /* checkbox */
+    200px      /* Trip Ref */
+    120px      /* Vehicle */
+    180px      /* Payment Type */
+    180px      /* Payment Received */
+    180px      /* Payment Due */
+    150px      /* Collected By */
+    150px      /* Collected At */
+    150px      /* Payment Status dropdown */
+    1fr        /* flexible space for extra columns */
+; align-items: center; border-bottom: 1px solid #d6dae2; min-height: 34px; gap: 8px; }
+.ws-row:last-child { border-bottom: none; }
+.ws-cell { padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-cell.value { font-weight: 500; color: #000; }
+.ws-cell.right { text-align: right; }
+.ws-cell input.collected-input { width: 100%; min-width: 50px; text-align: right; box-sizing: border-box; }
+.ws-cell select.payment-status { width: 100%; }
+.ws-cell input[type="checkbox"] { margin: 0 auto; }
+</style>
+
+<main class="content exit-container">
+
+  <div class="exit-title">Exit Officer Screen</div>
+
+  <!-- FILTER PANEL -->
+  <div class="panel search-panel">
+    <div class="row">
+      <label>Customer Type:</label>
+      <select id="filterCustomerType">
+        <option value="">All</option>
+        <option value="NON_CUSTOMER">Non-Customer</option>
+        <option value="CUSTOMER">Customer(Cash/Credit)</option>
+        <option value="INTERNAL">Internal</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Payment Type:</label>
+      <select id="filterPaymentType">
+        <option value="">All</option>
+        <option value="Cash">Cash</option>
+        <option value="Credit">Credit</option>
+        <option value="Cheque">Cheque</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>E-Rawanna:</label>
+      <select id="filterErawanna">
+        <option value="">All</option>
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+    </div>
+    <div class="button-row">
+      <button class="btn-blue" id="applyFiltersBtn">Apply Filters</button>
+    </div>
+  </div>
+
+  <!-- MULTI-PAYMENT TABLE -->
+  <div class="panel">
+    <div class="panel-header blue">Trips for Payment Collection</div>
+    <div class="ws-wrapper">
+      <div class="ws-row ws-header">
+        <div class="ws-cell"></div>
+        <div class="ws-cell label">Trip Ref</div>
+        <div class="ws-cell label">Vehicle</div>
+        <div class="ws-cell label">Payment Type</div>
+        <div class="ws-cell label right">Payment Received</div>
+        <div class="ws-cell label right">Payment Due</div>
+        <div class="ws-cell label">Collected By</div>
+        <div class="ws-cell label">Collected At</div>
+        <div class="ws-cell label">Payment Status</div>
+      </div>
+      <div id="tripsContainer"></div>
+    </div>
+
+    <div class="row" style="justify-content: flex-end; margin-top: 8px;">
+      <label>Total Due:</label>
+      <input value="0" id="totalDue" readonly />
+      <label>Collected:</label>
+      <input value="0" id="totalCollected" />
+      <label>Balance:</label>
+      <input value="0" id="totalBalance" readonly class="danger" />
+      <button class="btn-green" id="collectPaymentsBtn">Collect Payments</button>
+    </div>
+  </div>
+</main>
+
+<script>
+const tripsContainer = document.getElementById('tripsContainer');
+const filterCustomerType = document.getElementById('filterCustomerType');
+const filterPaymentType = document.getElementById('filterPaymentType');
+const filterErawanna = document.getElementById('filterErawanna');
+
+const totalDue = document.getElementById('totalDue');
+const totalCollected = document.getElementById('totalCollected');
+const totalBalance = document.getElementById('totalBalance');
+
+async function fetchFilteredTrips() {
+    tripsContainer.innerHTML = '';
+    const customerType = filterCustomerType.value;
+    const paymentType = filterPaymentType.value;
+    const isErawanna = filterErawanna.value;
+
+    let url = `/api/payments?`;
+    if(customerType) url += `customer_type=${customerType}&`;
+    if(paymentType) url += `payment_type=${paymentType}&`;
+    if(isErawanna) url += `is_erawanna=${isErawanna}&`;
+
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        data.forEach(trip => {
+            const paymentReceived = trip.payment_received || trip.accounting_amount;
+            const paymentDue = trip.accounting_amount - paymentReceived;
+            const row = document.createElement('div');
+            row.className = 'ws-row';
+            row.innerHTML = `
+                <div class="ws-cell">
+                  <input type="checkbox" class="trip-checkbox" data-trip-ref="${trip.trip_ref}" data-amount="${trip.accounting_amount}" checked />
+                </div>
+                <div class="ws-cell value">${trip.trip_ref}</div>
+                <div class="ws-cell value">${trip.vehicle_number}</div>
+                <div class="ws-cell value">${trip.payment_type}</div>
+                <div class="ws-cell right">
+                  <input type="number" class="collected-input" data-trip-ref="${trip.trip_ref}" value="${paymentReceived}" />
+                </div>
+                <div class="ws-cell right">
+                  <input type="number" class="payment-due" data-trip-ref="${trip.trip_ref}" value="${paymentDue}" readonly />
+                </div>
+                <div class="ws-cell">
+                  <input type="text" class="collected-by" data-trip-ref="${trip.trip_ref}" value="${trip.collected_by || ''}" />
+                </div>
+                <div class="ws-cell">
+                  <input type="text" class="collected-at" data-trip-ref="${trip.trip_ref}" value="${trip.collected_at || ''}" readonly />
+                </div>
+                <div class="ws-cell">
+                  <select class="payment-status" data-trip-ref="${trip.trip_ref}">
+                    <option value="Full Payment" ${trip.payment_status === 'Full Payment' ? 'selected' : ''}>Full Payment</option>
+                    <option value="Partial Payment Received" ${trip.payment_status === 'Partial Payment Received' ? 'selected' : ''}>Partial Payment Received</option>
+                    <option value="Payment Due" ${trip.payment_status === 'Payment Due' ? 'selected' : ''}>Payment Due</option>
+                  </select>
+                </div>
+            `;
+            tripsContainer.appendChild(row);
+        });
+        attachInputListeners();
+        updateTotals();
+    } catch(err){
+        alert('Error fetching trips: ' + err.message);
+    }
+}
+
+function attachInputListeners() {
+    document.querySelectorAll('.trip-checkbox, .collected-input').forEach(el => {
+        el.addEventListener('input', updateTotals);
+        el.addEventListener('change', updateTotals);
+    });
+    document.querySelectorAll('.collected-input').forEach(input => {
+        input.addEventListener('input', (e) => {
+            const ref = e.target.dataset.tripRef;
+            const totalAmount = parseFloat(document.querySelector(`.trip-checkbox[data-trip-ref="${ref}"]`).dataset.amount);
+            const dueInput = document.querySelector(`.payment-due[data-trip-ref="${ref}"]`);
+            const received = parseFloat(e.target.value) || 0;
+            dueInput.value = totalAmount - received;
+        });
+    });
+}
+
+function updateTotals() {
+    let due = 0, collected = 0;
+    document.querySelectorAll('.trip-checkbox').forEach(cb => {
+        const amount = parseFloat(cb.dataset.amount) || 0;
+        if(cb.checked){
+            due += amount;
+            const collectedInput = document.querySelector(`.collected-input[data-trip-ref="${cb.dataset.tripRef}"]`);
+            collected += parseFloat(collectedInput.value) || 0;
+        }
+    });
+    totalDue.value = due.toFixed(2);
+    totalCollected.value = collected.toFixed(2);
+    totalBalance.value = (due - collected).toFixed(2);
+}
+
+// Apply filters
+document.getElementById('applyFiltersBtn').addEventListener('click', fetchFilteredTrips);
+
+// Collect Payments
+document.getElementById('collectPaymentsBtn').addEventListener('click', async () => {
+    const selectedTrips = Array.from(document.querySelectorAll('.trip-checkbox:checked'));
+    if(selectedTrips.length === 0) return alert("Select at least one trip!");
+
+    const trip_refs = [], collected_amounts = [], statuses = [], collected_by = [];
+    selectedTrips.forEach(trip => {
+        const ref = trip.dataset.tripRef;
+        trip_refs.push(ref);
+        collected_amounts.push(parseFloat(document.querySelector(`.collected-input[data-trip-ref="${ref}"]`).value) || 0);
+        statuses.push(document.querySelector(`.payment-status[data-trip-ref="${ref}"]`).value);
+        collected_by.push(document.querySelector(`.collected-by[data-trip-ref="${ref}"]`).value);
+    });
+
+    try {
+        const res = await fetch('/api/payments/collect', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ trip_refs, collected_amounts, statuses, collected_by, officer_id: 'OFFICER_1' })
+        });
+        const result = await res.json();
+        alert(result.message);
+        fetchFilteredTrips(); // Refresh table
+    } catch(err){
+        alert("Error collecting payments: " + err.message);
+    }
+});
+
+// Initial load
+fetchFilteredTrips();
+</script>
+
+{% endblock %}

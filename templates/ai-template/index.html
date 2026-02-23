@@ -1,0 +1,662 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<style>
+body { background:#f4f6f9; }
+.card-header { background:#0d6efd; color:#fff; font-weight:600; }
+.stat { font-size:20px; font-weight:700; }
+.kpi-card { border-radius:12px; padding:16px; background:#fff; box-shadow:0 6px 12px rgba(0,0,0,.1); text-align:center; transition: transform .2s; }
+.kpi-card:hover { transform: translateY(-4px); box-shadow:0 8px 16px rgba(0,0,0,.15); }
+.progress { height:8px; border-radius:4px; background:#e9ecef; }
+.progress-bar { height:100%; }
+.badge-status { font-size: 13px; padding: 6px 10px; border-radius:6px; }
+.module-btn { margin-bottom:10px; }
+.kpi-icon { font-size:28px; margin-bottom:6px; display:block; }
+.chart-container { background:#fff; padding:20px; border-radius:12px; box-shadow:0 6px 12px rgba(0,0,0,.1); margin-bottom:20px; }
+</style>
+
+<div class="container-fluid py-4">
+    <!-- Role-based Action Buttons -->
+    <div class="row mb-4">
+        {% if current_user.role_name == "Accounts" %}
+            <div class="col-md-3">
+                <a href="#" class="btn btn-success module-btn w-100">Add Payment</a>
+            </div>
+        {% endif %}
+        {% if current_user.role_name == "Operator" %}
+
+        <!-- OPERATOR DASHBOARD -->
+        <div class="container-fluid py-4">
+
+            <h4 class="mb-4 fw-bold text-primary">
+                Gate Operator Dashboard - Today's Activity
+            </h4>
+
+            <!-- Operator Quick Actions -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <a href="/gate-entry" class="btn btn-success w-100 p-3 fw-bold">
+                        ➕ New Truck Entry
+                    </a>
+                </div>
+                <div class="col-md-4">
+                    <a href="/verification" class="btn btn-warning w-100 p-3 fw-bold">
+                        🔍 Verify Truck
+                    </a>
+                </div>
+                <div class="col-md-4">
+                    <a href="/exit-approval" class="btn btn-danger w-100 p-3 fw-bold">
+                        🚚 Exit Approval
+                    </a>
+                </div>
+            </div>
+
+            <!-- TODAY STATUS CARDS -->
+            <div class="row g-4 mb-4">
+
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <span class="kpi-icon">🚛</span>
+                        <div>Trucks Entered Today</div>
+                        <div class="stat">32</div>
+                        <span class="badge bg-success">Active</span>
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <span class="kpi-icon">⏳</span>
+                        <div>Waiting Verification</div>
+                        <div class="stat">7</div>
+                        <span class="badge bg-warning text-dark">Pending</span>
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <span class="kpi-icon">✅</span>
+                        <div>Exit Verified</div>
+                        <div class="stat">21</div>
+                        <span class="badge bg-primary">Cleared</span>
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <span class="kpi-icon">❌</span>
+                        <div>On Hold / Rejected</div>
+                        <div class="stat">4</div>
+                        <span class="badge bg-danger">Hold</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- LIVE TRUCK LIST -->
+            <div class="card shadow mb-4">
+                <div class="card-header">Latest Gate Entries</div>
+                <div class="card-body table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead class="table-primary">
+                            <tr>
+                                <th>Truck No</th>
+                                <th>Driver</th>
+                                <th>Material</th>
+                                <th>Entry Time</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>HR38AB1023</td>
+                                <td>Ramesh</td>
+                                <td>Cement</td>
+                                <td>09:12 AM</td>
+                                <td><span class="badge bg-warning">Waiting Verification</span></td>
+                            </tr>
+                            <tr>
+                                <td>DL01CD8891</td>
+                                <td>Iqbal</td>
+                                <td>Steel Rod</td>
+                                <td>09:45 AM</td>
+                                <td><span class="badge bg-success">Exit Approved</span></td>
+                            </tr>
+                            <tr>
+                                <td>UP16GH5542</td>
+                                <td>Mahesh</td>
+                                <td>Coal</td>
+                                <td>10:05 AM</td>
+                                <td><span class="badge bg-danger">Hold</span></td>
+                            </tr>
+                            <tr>
+                                <td>RJ14JK7712</td>
+                                <td>Sohan</td>
+                                <td>Sand</td>
+                                <td>10:26 AM</td>
+                                <td><span class="badge bg-success">Exit Approved</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- CHARTS -->
+            <div class="row">
+
+                <div class="col-lg-6">
+                    <div class="chart-container">
+                        <h6>Hourly Truck Movement (Today)</h6>
+                        <canvas id="operatorChart1"></canvas>
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="chart-container">
+                        <h6>Verification Status</h6>
+                        <canvas id="operatorChart2"></canvas>
+                    </div>
+                </div>
+
+            </div>
+
+        <!-- </div> -->
+        <!-- </div> -->
+
+        <script>
+        document.addEventListener("DOMContentLoaded", function(){
+
+            // Hourly movement chart
+            new Chart(document.getElementById("operatorChart1"), {
+                type: "line",
+                data: {
+                    labels: ["6AM","7AM","8AM","9AM","10AM","11AM","12PM","1PM"],
+                    datasets: [{
+                        label: "Trucks",
+                        data: [2,5,7,6,8,4,3,5],
+                        borderColor: "#0d6efd",
+                        backgroundColor: "rgba(13,110,253,0.2)",
+                        fill:true,
+                        tension:0.4
+                    }]
+                }
+            });
+
+            // Status chart
+            new Chart(document.getElementById("operatorChart2"), {
+                type: "doughnut",
+                data: {
+                    labels: ["Approved","Pending","Hold"],
+                    datasets: [{
+                        data: [21,7,4],
+                        backgroundColor: ["#198754","#ffc107","#dc3545"]
+                    }]
+                }
+            });
+
+        });
+        </script>
+        </div>
+
+        {% endif %}
+
+       {% if current_user.role_name == "ExitOfficer" %}
+
+<div class="container-fluid py-4">
+
+    <h3 class="fw-bold text-danger mb-4">Exit Gate Clearance Dashboard</h3>
+
+    <!-- SUMMARY CARDS -->
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div>Waiting for Exit</div>
+                <div class="stat text-warning">9</div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div>Exited Today</div>
+                <div class="stat text-success">21</div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div>Total Collection</div>
+                <div class="stat text-primary">₹ 1,18,450</div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div>Cash Received</div>
+                <div class="stat text-dark">₹ 42,000</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- PAYMENT BREAKUP -->
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-4">
+            <div class="kpi-card">
+                <div>UPI / Online</div>
+                <div class="stat text-success">₹ 56,450</div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="kpi-card">
+                <div>Credit (Udhar)</div>
+                <div class="stat text-danger">₹ 20,000</div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="kpi-card">
+                <div>Pending Payment</div>
+                <div class="stat text-warning">₹ 12,600</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- LIVE EXIT QUEUE -->
+    <div class="card shadow">
+        <div class="card-header bg-danger text-white fw-bold">
+            Trucks Waiting at Exit Gate
+        </div>
+
+        <div class="card-body table-responsive">
+
+            <table class="table table-bordered table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Truck No</th>
+                        <th>Driver</th>
+                        <th>Party</th>
+                        <th>Material</th>
+                        <th>Net Weight</th>
+                        <th>Amount Payable</th>
+                        <th>Payment Mode</th>
+                        <th>Receive Payment</th>
+                        <th>Exit</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <tr>
+                        <td>HR38AB1023</td>
+                        <td>Ramesh</td>
+                        <td>Sharma Traders</td>
+                        <td>Cement</td>
+                        <td>24,580 kg</td>
+                        <td class="fw-bold text-danger">₹ 7,800</td>
+                        <td>
+                            <select class="form-select payment-mode">
+                                <option>Cash</option>
+                                <option>UPI</option>
+                                <option>Credit</option>
+                            </select>
+                        </td>
+                        <td>
+                            <button class="btn btn-success btn-sm receive-btn">Receive</button>
+                        </td>
+                        <td>
+                            <button class="btn btn-danger btn-sm exit-btn">Exit Approve</button>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>DL01CD8891</td>
+                        <td>Iqbal</td>
+                        <td>National Steel</td>
+                        <td>Steel Rod</td>
+                        <td>18,240 kg</td>
+                        <td class="fw-bold text-danger">₹ 5,200</td>
+                        <td>
+                            <select class="form-select payment-mode">
+                                <option>Cash</option>
+                                <option>UPI</option>
+                                <option>Credit</option>
+                            </select>
+                        </td>
+                        <td>
+                            <button class="btn btn-success btn-sm receive-btn">Receive</button>
+                        </td>
+                        <td>
+                            <button class="btn btn-danger btn-sm exit-btn">Exit Approve</button>
+                        </td>
+                    </tr>
+
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+
+// mark payment received
+document.querySelectorAll(".receive-btn").forEach(btn=>{
+    btn.addEventListener("click",function(){
+        this.innerText="Received";
+        this.classList.remove("btn-success");
+        this.classList.add("btn-secondary");
+        this.disabled=true;
+    });
+});
+
+// exit approve
+document.querySelectorAll(".exit-btn").forEach(btn=>{
+    btn.addEventListener("click",function(){
+        const row=this.closest("tr");
+        row.style.background="#d4edda";
+        this.innerText="Cleared";
+        this.disabled=true;
+    });
+});
+
+</script>
+
+{% endif %}
+{% if current_user.role_name == "Weighbridge" %}
+
+<div class="container-fluid py-4">
+<h3 class="fw-bold text-primary mb-4">Weighbridge Operations Dashboard</h3>
+
+<!-- SUMMARY -->
+<div class="row g-4 mb-4">
+
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div>Trucks Weighed Today</div>
+            <div class="stat text-success">34</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div>Pending Weighing</div>
+            <div class="stat text-warning">6</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div>Total Net Weight</div>
+            <div class="stat text-dark">612 Tons</div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div>Estimated Billing</div>
+            <div class="stat text-danger">₹ 3,97,200</div>
+        </div>
+    </div>
+
+</div>
+
+<!-- LIVE WEIGHING TABLE -->
+<div class="card shadow">
+    <div class="card-header bg-primary text-white fw-bold">
+        Trucks Waiting for Weighing
+    </div>
+
+    <div class="card-body table-responsive">
+
+        <table class="table table-bordered table-hover">
+            <thead class="table-light">
+                <tr>
+                    <th>Truck No</th>
+                    <th>Driver</th>
+                    <th>Material</th>
+                    <th>Gross (kg)</th>
+                    <th>Tare (kg)</th>
+                    <th>Net (kg)</th>
+                    <th>Rate ₹/Ton</th>
+                    <th>Amount ₹</th>
+                    <th>Weigh</th>
+                    <th>Send to Exit</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                <tr>
+                    <td>MH12AB5678</td>
+                    <td>Mahesh</td>
+                    <td>Sand</td>
+
+                    <td><input class="form-control gross" type="number" value="0"></td>
+                    <td><input class="form-control tare" type="number" value="7200"></td>
+                    <td><input class="form-control net" type="number" readonly></td>
+
+                    <td><input class="form-control rate" type="number" value="650"></td>
+                    <td><input class="form-control amount" type="number" readonly></td>
+
+                    <td>
+                        <button class="btn btn-warning btn-sm weigh-btn">Capture</button>
+                    </td>
+                    <td>
+                        <button class="btn btn-success btn-sm send-exit-btn">Forward</button>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>RJ14ZX2241</td>
+                    <td>Suresh</td>
+                    <td>Aggregate</td>
+
+                    <td><input class="form-control gross" type="number" value="0"></td>
+                    <td><input class="form-control tare" type="number" value="6800"></td>
+                    <td><input class="form-control net" type="number" readonly></td>
+
+                    <td><input class="form-control rate" type="number" value="720"></td>
+                    <td><input class="form-control amount" type="number" readonly></td>
+
+                    <td>
+                        <button class="btn btn-warning btn-sm weigh-btn">Capture</button>
+                    </td>
+                    <td>
+                        <button class="btn btn-success btn-sm send-exit-btn">Forward</button>
+                    </td>
+                </tr>
+
+            </tbody>
+        </table>
+
+    </div>
+</div>
+```
+
+</div>
+
+<script>
+
+/* WEIGHT CALCULATION */
+document.querySelectorAll(".weigh-btn").forEach(btn=>{
+    btn.addEventListener("click",function(){
+
+        const row = this.closest("tr");
+
+        const gross = parseFloat(row.querySelector(".gross").value) || 0;
+        const tare = parseFloat(row.querySelector(".tare").value) || 0;
+        const rate = parseFloat(row.querySelector(".rate").value) || 0;
+
+        let net = gross - tare;
+        if(net < 0) net = 0;
+
+        const tons = net / 1000;
+        const amount = tons * rate;
+
+        row.querySelector(".net").value = net.toFixed(0);
+        row.querySelector(".amount").value = amount.toFixed(2);
+
+        this.innerText = "Captured";
+        this.classList.remove("btn-warning");
+        this.classList.add("btn-secondary");
+        this.disabled = true;
+    });
+});
+
+/* FORWARD TO EXIT GATE */
+document.querySelectorAll(".send-exit-btn").forEach(btn=>{
+    btn.addEventListener("click",function(){
+
+        const row = this.closest("tr");
+
+        if(row.querySelector(".net").value == ""){
+            alert("Please capture weight first");
+            return;
+        }
+
+        row.style.background="#e7f7ff";
+
+        this.innerText="Sent";
+        this.disabled=true;
+    });
+});
+
+</script>
+
+{% endif %}
+
+
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="row g-4 mb-4">
+        {% for kpi in data.kpis %}
+            <div class="col-md-3">
+                <div class="kpi-card">
+                    <span class="kpi-icon">{{ kpi.icon or "" }}</span>
+                    <div>{{ kpi.title or "" }}</div>
+                    <div class="stat">{{ kpi.value or "" }}</div>
+
+                    {% if kpi.badge %}
+                        <span class="badge badge-status {{ kpi.badge_class }}">{{ kpi.badge }}</span>
+                    {% endif %}
+
+                    {% if kpi.progress is defined %}
+                        <div class="progress">
+                            <div class="progress-bar bg-info" role="progressbar"
+                                aria-valuenow="{{ kpi.progress | default(0) }}"
+                                aria-valuemin="0" aria-valuemax="100"
+                                style="width: 0%;"
+                                data-progress="{{ kpi.progress | default(0) }}">
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Charts -->
+    <div class="row">
+        {% for chart in data.charts %}
+            <div class="col-lg-6">
+                <div class="chart-container">
+                    <h6>{{ chart.title or "" }}</h6>
+                    <canvas id="{{ chart.id }}"></canvas>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- SuperAdmin Map -->
+    {% if current_user.role_name == "SuperAdmin" %}
+        <div class="card shadow mb-4">
+            <div class="card-header">Plant Overview Map</div>
+            <div class="card-body">
+                <!-- <div id="map" style="height:400px; border-radius:8px;"></div> -->
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+        const currentUserRole = "{{ current_user.role_name | default('Guest') }}";
+
+        // ----------------------------
+        // Render Charts
+        // ----------------------------
+        let dashboardCharts = [];
+        try {
+            dashboardCharts = JSON.parse('{{ data.charts | tojson | default("[{\"id\":\"chart1\",\"type\":\"line\",\"labels\":[\"Jan\",\"Feb\"],\"data\":[10,20],\"label\":\"Sample\",\"borderColor\":\"blue\",\"backgroundColor\":\"lightblue\",\"fill\":false,\"tension\":0.3}]") }}');
+        } catch (e) {
+            dashboardCharts = [];
+        }
+
+        dashboardCharts.forEach(chart => {
+            const ctx = document.getElementById(chart.id || "chart1")?.getContext('2d');
+            if (!ctx) return;
+
+            new Chart(ctx, {
+                type: chart.type || "line",
+                data: {
+                    labels: chart.labels || [],
+                    datasets: [{
+                        label: chart.label || "Data",
+                        data: chart.data || [],
+                        borderColor: chart.borderColor || "blue",
+                        backgroundColor: chart.backgroundColor || "lightblue",
+                        fill: chart.fill || false,
+                        tension: chart.tension || 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: true } }
+                }
+            });
+        });
+
+        // ----------------------------
+        // Render SuperAdmin Map
+        // ----------------------------
+        if (currentUserRole === "SuperAdmin") {
+            let mapCenter = [0, 0];
+            try {
+                mapCenter = JSON.parse('{{ data.map_center | tojson | default("[0,0]") }}');
+            } catch (e) {
+                mapCenter = [0, 0];
+            }
+
+            const map = L.map('map').setView(mapCenter, 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+
+            let routes = [];
+            try {
+                routes = JSON.parse('{{ data.routes | tojson | default("[[[0,0],[1,1]]]") }}');
+            } catch (e) {
+                routes = [];
+            }
+
+            routes.forEach(routeCoords => {
+                if (Array.isArray(routeCoords) && routeCoords.length > 0) {
+                    L.polyline(routeCoords, { color: "blue", weight: 5 }).addTo(map);
+                }
+            });
+        }
+    });
+})();
+</script>
+
+
+
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Assign Module Access{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2 class="mb-4">Assign Module Access to Roles</h2>
+
+    <!-- Current User Info -->
+    <div class="mb-4">
+        <p><strong>User:</strong> {{ current_user.username }}</p>
+        <p><strong>Role:</strong>
+            <span class="badge bg-info text-dark">{{ current_user.role_name }}</span>
+        </p>
+    </div>
+
+    <!-- Module Assignment Form (Admin / SuperAdmin Only) -->
+    {% if 'SuperAdmin' in current_user.role_name or 'SuperAdmin' in current_user.role_name %}
+    <div class="card shadow-sm">
+        <div class="card-header bg-secondary text-white">
+            Assign Module to Role
+        </div>
+        <div class="card-body">
+            <form method="post" action="/module-access/assign" class="row g-3">
+                <!-- Role Selection -->
+                <div class="col-md-6">
+                    <label for="role_id" class="form-label">Select Role</label>
+                    <select name="role_id" id="role_id" class="form-select" required>
+                        <option value="">-- Select Role --</option>
+                        {% for role in roles %}
+                        <option value="{{ role.id }}">{{ role.role_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Module Selection -->
+                <div class="col-md-6">
+                    <label for="module_id" class="form-label">Select Module</label>
+                    <select name="module_id" id="module_id" class="form-select" required>
+                        <option value="">-- Select Module --</option>
+                        {% for mod in module %}
+                        <option value="{{ mod.id }}">{{ mod.module_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-success">Assign Module</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-warning">
+        You do not have permission to assign modules.
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

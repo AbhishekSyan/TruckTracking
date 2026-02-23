@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>AI Driven Inspection System | Honda Automobile Ltd.</title>
+    <link rel="icon" type="image/png" href="/static/img/Truct_soil_load.jpg">
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+</head>
+<style>
+    /* =========================
+   GLOBAL BACKGROUND
+========================= */
+body {
+    min-height: 100vh;
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    color: #e5e7eb;
+}
+
+/* =========================
+   LEFT SYSTEM PANEL
+========================= */
+.overlay2 {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-left: 80px;
+
+    /* Background image */
+    background: 
+        url("/static/img/Truct_soil_load.jpg") no-repeat center center,
+        linear-gradient(
+            rgba(0, 0, 0, 0.55),
+            rgba(0, 0, 0, 0.75)
+        );
+
+    background-size: cover;
+}
+
+
+.app-title-3d {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #ffffff;
+    text-shadow: 0 3px 10px rgba(0,0,0,0.6);
+}
+
+.app-subtitle {
+    font-size: 15px;
+    color: #cbd5f5;
+    margin-top: 10px;
+    max-width: 420px;
+}
+
+/* =========================
+   LOGIN PANEL
+========================= */
+.overlay {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(
+        135deg,
+        #2f7fd6 0%,     /* sky blue */
+        #1f5fa8 35%,    /* machine blue */
+        #2b2f33 70%,    /* steel gray */
+        #1c1c1c 100%    /* deep industrial dark */
+    );
+}
+
+.login-card {
+    width: 100%;
+    max-width: 380px;
+    background: transparent;
+    border: 1px solid #1e293b;
+    padding: 28px;
+    border-radius: 8px;
+    box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+}
+
+.login-title {
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: 0.5px;
+}
+
+/* =========================
+   FORM
+========================= */
+.form-control {
+    background: #020617;
+    border: 1px solid #334155;
+    color: #e5e7eb;
+}
+
+.form-control::placeholder {
+    color: #94a3b8;
+}
+
+.form-control:focus {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 0.15rem rgba(220,38,38,.35);
+    background: #020617;
+    color: #fff;
+}
+
+/* =========================
+   BUTTONS
+========================= */
+.btn-success {
+    background: linear-gradient(180deg, #22c55e, #15803d);
+    border: none;
+    font-weight: 600;
+    padding: 10px;
+}
+
+.btn-success:hover {
+    background: linear-gradient(180deg, #16a34a, #166534);
+}
+
+.btn-success:disabled {
+    opacity: 0.6;
+}
+
+/* =========================
+   OTP INPUT
+========================= */
+.otp-input {
+    width: 42px;
+    height: 42px;
+    text-align: center;
+    font-size: 18px;
+    background: #020617;
+    border: 1px solid #334155;
+    color: #fff;
+}
+
+/* =========================
+   FOOTER LINKS
+========================= */
+.forgot a {
+    color: #f87171;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.forgot a:hover {
+    text-decoration: underline;
+}
+
+/* =========================
+   GLOBAL LOADER
+========================= */
+.global-loader {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+}
+
+.loader-card {
+    background: #020617;
+    padding: 26px 32px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+}
+
+</style>
+<body>
+
+<!-- GLOBAL LOADER -->
+<div id="globalLoader" class="global-loader d-none">
+    <div class="loader-card text-center">
+        <!-- <img src="/static/img/Honda-red.png" alt="Honda" height="48" class="mb-3"> -->
+        <div class="fw-semibold">Loading...</div>
+        <small class="text-muted">Please wait</small>
+    </div>
+</div>
+
+<div class="row g-0">
+
+    <!-- LEFT BRAND -->
+    <div class="col-md-7 overlay2" style="margin-top: -250px;">
+        <!-- <img src="/static/img/truck_img.webp" style="width:100px;margin-left: -200px;"> -->
+        <div class="app-title-3d">
+            Truck Inspection & Weighbridge System
+        </div>
+        <div class="app-subtitle" style="background-color: rgba(255, 255, 255, 0.8); color: black;">
+            Secure operator login for vehicle entry, weighing,
+            inspection, and inventory control.
+        </div>
+    </div>
+
+    <!-- RIGHT LOGIN -->
+    <div class="col-md-5 overlay">
+        <div class="login-card text-center">
+
+            <!-- TITLE -->
+            <h5 class="login-title mb-3" style="float: center;">Login</h5>
+
+            <!-- <hr class="mb-3"> -->
+
+            <input type="hidden" id="hidden-email">
+
+            <!-- EMAIL FORM -->
+            <form id="email-form">
+                <input
+                    type="email"
+                    id="email"
+                    class="form-control mb-3"
+                    placeholder="Email"
+                    required
+                >
+                <button id="sendOtpBtn" class="btn btn-success w-100">
+                    Login
+                </button>
+            </form>
+
+            <!-- OTP FORM -->
+            <form id="otp-form" class="d-none mt-3">
+                <label>Enter OTP Shared on mail :</label>
+                <div class="d-flex justify-content-center mb-3">
+                    <input class="otp-input form-control" maxlength="1">
+                    <input class="otp-input form-control" maxlength="1">
+                    <input class="otp-input form-control" maxlength="1">
+                    <input class="otp-input form-control" maxlength="1">
+                    <input class="otp-input form-control" maxlength="1">
+                    <input class="otp-input form-control" maxlength="1">
+                </div>
+
+                <button id="verifyOtpBtn" class="btn btn-success w-100">
+                    Verify OTP
+                </button>
+            </form>
+
+            <!-- <div class="forgot mt-2">
+                <a href="#">Forgot Password?</a>
+            </div> -->
+
+        </div>
+    </div>
+
+
+</div>
+<!-- TOAST CONTAINER -->
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 11000">
+    <div id="appToast" class="toast align-items-center text-bg-primary border-0" role="alert">
+        <div class="d-flex">
+            <div class="toast-body" id="toastMessage"></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const loader = document.getElementById("globalLoader");
+
+    const showLoader = () => loader.classList.remove("d-none");
+    const hideLoader = () => loader.classList.add("d-none");
+
+    const emailForm = document.getElementById("email-form");
+    const otpForm = document.getElementById("otp-form");
+    const alertBox = document.getElementById("otp-alert");
+    const otpError = document.getElementById("otp-error");
+    const sendOtpBtn = document.getElementById("sendOtpBtn");
+    const verifyOtpBtn = document.getElementById("verifyOtpBtn");
+
+    emailForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showLoader();
+        sendOtpBtn.disabled = true;
+
+        const email = document.getElementById("email").value.trim();
+
+        if (!email) {
+            showToast("Please enter email", "warning");
+            hideLoader();
+            sendOtpBtn.disabled = false;
+            return;
+        }
+
+        try {
+            const res = await fetch("/send-otp", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: new URLSearchParams({ email })
+            });
+
+            const data = await res.json();
+
+            if (!data.success) {
+                showToast(data.message || "Unable to send OTP", "error");
+                return;
+            }
+
+            // ALWAYS SAME MESSAGE (security)
+            showToast("If your email is registered, OTP has been sent.", "success");
+
+            // switch to otp screen
+            emailForm.classList.add("d-none");
+            otpForm.classList.remove("d-none");
+            document.getElementById("hidden-email").value = email;
+
+            // focus first box
+            document.querySelectorAll(".otp-input")[0].focus();
+
+        } catch (err) {
+            showToast("Network error. Please try again.", "error");
+        } finally {
+            hideLoader();
+            sendOtpBtn.disabled = false;
+        }
+    });
+
+    otpForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        showLoader();
+        verifyOtpBtn.disabled = true;
+
+        let otp = "";
+        document.querySelectorAll(".otp-input").forEach(i => otp += i.value.trim());
+
+        if (otp.length !== 6) {
+            showToast("Please enter complete 6-digit OTP", "warning");
+            hideLoader();
+            verifyOtpBtn.disabled = false;
+            return;
+        }
+
+        const email = document.getElementById("hidden-email").value;
+
+        try {
+
+            const verifyRes = await fetch("/verify-otp", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: new URLSearchParams({ email, otp }),
+                credentials: "include"
+            });
+
+            let verifyResult;
+            const contentType = verifyRes.headers.get("content-type");
+
+            if (!contentType || !contentType.includes("application/json")) {
+                const text = await verifyRes.text();
+                console.error("verify-otp returned HTML:", text);
+                showToast("Server error while verifying OTP.", "error");
+                return;
+            }
+
+            verifyResult = await verifyRes.json();
+
+            if (!verifyRes.ok || !verifyResult.success) {
+                showToast(verifyResult.message || "Invalid or expired OTP", "error");
+                return;
+            }
+
+            await new Promise(r => setTimeout(r, 300));
+
+            const meRes = await fetch("/me/", {
+                method: "GET",
+                credentials: "include",
+                headers: {
+                    "Accept": "application/json"
+                }
+            });
+
+            let user;
+            const meType = meRes.headers.get("content-type");
+
+            if (!meType || !meType.includes("application/json")) {
+                const text = await meRes.text();
+                console.error("/me returned HTML instead of JSON:", text);
+                showToast("Login session could not be verified.", "error");
+                return;
+            }
+
+            user = await meRes.json();
+
+            if (!meRes.ok || !user || user.authenticated === false) {
+                showToast("Session verification failed. Please login again.", "error");
+                return;
+            }
+
+            // Store each key separately in sessionStorage
+            sessionStorage.setItem("authenticated", user.authenticated);          // boolean stored as string
+            sessionStorage.setItem("id", user.id);
+            sessionStorage.setItem("username", user.username);
+            sessionStorage.setItem("email", user.email);
+            sessionStorage.setItem("roles", JSON.stringify(user.roles || []));
+            sessionStorage.setItem("permissions", JSON.stringify(user.permissions || {}));
+            showToast("Login successful", "success");
+            setTimeout(() => {
+                window.location.replace("/dashboard/");
+            }, 700);
+
+        } catch (err) {
+            console.error("Verify OTP Error:", err);
+            showToast("Unable to connect to server. Please try again.", "error");
+        } finally {
+            hideLoader();
+            verifyOtpBtn.disabled = false;
+        }
+    });
+
+    document.querySelectorAll(".otp-input").forEach((input, index, arr) => {
+        input.addEventListener("input", () => {
+            input.value = input.value.replace(/[^0-9]/g, "");
+            if (input.value && arr[index + 1]) arr[index + 1].focus();
+        });
+
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "Backspace" && !input.value && arr[index - 1]) {
+                arr[index - 1].focus();
+            }
+        });
+    });
+</script>
+<script>
+    function showToast(message, type = "info") {
+        const toastEl = document.getElementById("appToast");
+        const toastMsg = document.getElementById("toastMessage");
+
+        toastEl.className = "toast align-items-center border-0";
+
+        const typeMap = {
+            success: "text-bg-success",
+            error: "text-bg-danger",
+            info: "text-bg-primary",
+            warning: "text-bg-warning"
+        };
+
+        toastEl.classList.add(typeMap[type] || "text-bg-primary");
+        toastMsg.innerText = message;
+
+        const toast = new bootstrap.Toast(toastEl, { delay: 3000 });
+        toast.show();
+    }
+</script>
+
+</body>
+</html>

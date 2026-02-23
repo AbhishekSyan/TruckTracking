@@ -1,0 +1,525 @@
+{% extends "base.html" %}
+{% block title %}Entry Gate{% endblock %}
+{% block content %}
+
+<main class="content">
+<style>
+.save-loader{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    background:rgba(0,0,0,0.45);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:9999;
+}
+
+.loader-box{
+    background:#fff;
+    padding:25px 35px;
+    border-radius:10px;
+    text-align:center;
+    box-shadow:0 6px 20px rgba(0,0,0,0.3);
+}
+
+.spinner{
+    width:45px;
+    height:45px;
+    border:5px solid #e5e5e5;
+    border-top:5px solid #2b5ea8;
+    border-radius:50%;
+    animation:spin 0.9s linear infinite;
+    margin:auto;
+}
+
+.loader-text{
+    margin-top:12px;
+    font-weight:600;
+    color:#333;
+}
+
+@keyframes spin{
+    0%{transform:rotate(0deg);}
+    100%{transform:rotate(360deg);}
+}
+</style>
+
+
+<div class="card1 p-0 m-0">
+    <h1>Entry Officer Screen</h1>
+
+    <!-- TOP FORM -->
+    <div class="form-row">
+
+        <div class="form-group">
+            <label>Site:</label>
+            <select id="siteSelect" class="entry-field">
+                <!-- <option value="FICT" selected>Fictitious Site</option> -->
+                <option value="A1">A1 Main Site</option>
+                <option value="A2">A2 Yard</option>
+                <option value="WB">Weighbridge Area</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Lane:</label>
+            <select id="laneSelect" class="entry-field">
+                <!-- <option value="FICT" selected>Fictitious Lane</option> -->
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Entry Type <sup style="color:red">*</sup></label>
+            <select id="entryType" class="entry-field">
+                <option value="NON_CUSTOMER">Non-Customer Truck</option>
+                <option value="CUSTOMER">Customer Truck (Cash / Credit)</option>
+                <option value="INTERNAL">Internal Truck (Dumping Transfer)</option>
+            </select>
+        </div>
+
+    </div>
+</div>
+
+<!-- VEHICLE DETAILS -->
+<div class="card">
+<div class="vehicle-card">
+
+<div class="vehicle-fields">
+<h4>Vehicle Details:</h4>
+
+<div class="field">
+    <label>Vehicle Number <sup style="color:red">*</sup></label>
+    <input type="text" id="vehicleNo" class="entry-field">
+    <small class="err" id="vehicleError" style="color:red"></small>
+</div>
+
+<div class="field">
+    <label>Driver Name <sup style="color:red">*</sup></label>
+    <input type="text" id="driverName" class="entry-field">
+    <small class="err" id="driverNameErr" style="color:red"></small>
+</div>
+
+<div class="field">
+    <label>Driver ID Type</label>
+    <select id="idType" class="entry-field">
+        <option value="">Select ID Type (Optional)</option>
+        <option value="DL">Driving Licence</option>
+        <option value="PAN">PAN</option>
+        <option value="AADHAR">Aadhar</option>
+    </select>
+    <small id="idTypeErr" style="color:red"></small>
+</div>
+
+<div class="field">
+    <label>Driver ID Number</label>
+    <input type="text" id="idNumber" class="entry-field">
+    <small id="idNumberErr" style="color:red"></small>
+</div>
+</div>
+
+<div class="profile">
+    <img id="driverPhoto" src="/static/img/team-1.jpg" style="cursor:pointer;">
+    <small style="display:block;text-align:center;">Click to Capture Driver Photo</small>
+    <small id="photo1Time" style="display:block;text-align:center;color:blue;">---</small>
+</div>
+
+<div class="profile">
+    <img id="snapshotPhoto" style="object-fit:fill;" src="/static/img/numberplate.jpg" style="cursor:pointer;">
+    <small style="display:block;text-align:center;">Click to Capture Second Snapshot</small>
+    <small id="photo2Time" style="display:block;text-align:center;color:blue;">---</small>
+</div>
+
+<!-- Add this inside your HTML where appropriate -->
+<!-- <div class="field">
+    <label>Upload Vehicle Snapshot</label>
+    <input type="file" id="uploadSnapshot" accept="image/*">
+</div> -->
+
+</div>
+</div>
+
+<!-- TRIP INFO -->
+<div class="trip-card" id="tripCard">
+    <div class="trip-card-header">
+        <span class="title">Trip Info</span>
+        <span class="amount">₹ 0</span>
+    </div>
+    <div class="trip-row">
+        <div>
+            <label>Request ID:</label>
+            <strong id="tripRef">---</strong>
+        </div>
+        <div>
+            <label>Entry Time:</label>
+            <strong id="entryTime">---</strong>
+        </div>
+        <div>
+            <label>Generated Time:</label>
+            <strong id="generatedTime">---</strong>
+        </div>
+    </div>
+    <div style="margin:12px 0;">
+        <button id="generateSlip" class="btn-generate">Generate Slip</button>
+        <button id="saveRequest" class="btn-generate">Save Request</button>
+    </div>
+</div>
+
+</main>
+<div id="saveLoader" class="save-loader">
+    <div class="loader-box">
+        <div class="spinner"></div>
+        <div class="loader-text">Saving entry, please wait...</div>
+    </div>
+</div>
+<div id="cameraModal" style="position:fixed;top:0;left:0;width:100%;height:100%;
+background:rgba(0,0,0,.7);display:none;justify-content:center;align-items:center;z-index:9999;">
+    <div style="background:#fff;padding:15px;border-radius:10px;text-align:center;">
+        <video id="video" autoplay style="width:420px;border-radius:8px;"></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+        <br><br>
+        <button id="captureBtn" class="btn-generate">Capture</button>
+        <button id="closeCamera" class="btn-clear">Close</button>
+    </div>
+</div>
+
+<script>
+let photoCaptured=false;
+let snapshotCaptured=false;
+let currentCapture=null;
+let stream=null;
+let photo1TimeStamp=null;
+let photo2TimeStamp=null;
+
+/* ---------------- SITE -> LANE ---------------- */
+const siteLaneMap = {
+    "A1": ["Lane A", "Lane B", "Lane C"],
+    "A2": ["Gate 1", "Gate 2"],
+    "WB": ["WB-1", "WB-2", "WB-3"]
+};
+
+// Set default site
+siteSelect.value = "A1";
+
+// Function to populate lanes
+function populateLanes(site) {
+    // laneSelect.innerHTML = '<option value="">Fictitious Lane</option>';
+    (siteLaneMap[site] || []).forEach(l => {
+        const o = document.createElement("option");
+        o.textContent = l;
+        o.value = l;
+        laneSelect.appendChild(o);
+    });
+}
+
+// Populate lanes on default
+populateLanes(siteSelect.value);
+
+// Change event for site selection
+siteSelect.onchange = function () {
+    populateLanes(this.value);
+};
+
+
+/* ---------------- CAMERA ---------------- */
+async function openCamera(target){
+    currentCapture=target;
+    cameraModal.style.display="flex";
+    stream=await navigator.mediaDevices.getUserMedia({video:true});
+    video.srcObject=stream;
+}
+
+driverPhoto.onclick=()=> openCamera('driver');
+snapshotPhoto.onclick=()=> openCamera('snapshot');
+
+captureBtn.onclick=()=>{
+    const ctx=canvas.getContext("2d");
+    canvas.width=video.videoWidth;
+    canvas.height=video.videoHeight;
+    ctx.drawImage(video,0,0);
+    const ts=new Date().toLocaleString();
+
+    if(currentCapture==='driver'){
+        driverPhoto.src=canvas.toDataURL("image/png");
+        photoCaptured=true;
+        photo1TimeStamp=ts;
+        photo1Time.innerText="Captured at: "+ts;
+
+        // Generate Request ID if not generated
+        if(tripRef.innerText==='---'){
+            tripRef.innerText=crypto.randomUUID();
+            entryTime.innerText=new Date().toLocaleString();
+        }
+
+    } else if(currentCapture==='snapshot'){
+        snapshotPhoto.src=canvas.toDataURL("image/png");
+        snapshotCaptured=true;
+        photo2TimeStamp=ts;
+        photo2Time.innerText="Captured at: "+ts;
+    }
+
+    stream.getTracks().forEach(t=>t.stop());
+    cameraModal.style.display="none";
+};
+
+// captureBtn.onclick = async () => {
+//     const ctx = canvas.getContext("2d");
+//     canvas.width = video.videoWidth;
+//     canvas.height = video.videoHeight;
+//     ctx.drawImage(video, 0, 0);
+
+//     const ts = new Date().toLocaleString();
+
+//     // Stop camera first
+//     stream.getTracks().forEach(t => t.stop());
+//     cameraModal.style.display = "none";
+
+//     // ---------------- DRIVER PHOTO ----------------
+//     if (currentCapture === 'driver') {
+//         driverPhoto.src = canvas.toDataURL("image/png");
+//         photoCaptured = true;
+//         photo1TimeStamp = ts;
+//         photo1Time.innerText = "Captured at: " + ts;
+
+//         if (tripRef.innerText === '---') {
+//             tripRef.innerText = crypto.randomUUID();
+//             entryTime.innerText = new Date().toLocaleString();
+//         }
+//     }
+
+//     // ---------------- SNAPSHOT PHOTO (NUMBER PLATE OCR) ----------------
+//     else if (currentCapture === 'snapshot') {
+
+//         // Show image in UI
+//         snapshotPhoto.src = canvas.toDataURL("image/png");
+//         snapshotCaptured = true;
+//         photo2TimeStamp = ts;
+//         photo2Time.innerText = "Captured at: " + ts;
+
+//         // Convert canvas → Blob
+//         canvas.toBlob(async function(blob) {
+
+//             const formData = new FormData();
+//             formData.append("file", blob, "snapshot.png");
+
+//             try {
+
+//                 // Loading indicator
+//                 document.getElementById("vehicleNo").value = "Reading number plate...";
+
+//                 const response = await fetch("/api/extract_vehicle_number", {
+//                     method: "POST",
+//                     body: formData
+//                 });
+
+//                 const result = await response.json();
+
+//                 if (!response.ok) {
+//                     throw new Error(result.detail || "Vehicle detection failed");
+//                 }
+//                 if (result.vehicle_number) {
+//                     document.getElementById("vehicleNo").value = result.vehicle_number;
+//                     document.getElementById("vehicleError").innerText = "";
+//                 } else {
+//                     document.getElementById("vehicleNo").value = "";
+//                     document.getElementById("vehicleError").innerText = "Vehicle number not detected. Please enter manually.";
+//                 }
+
+//             } catch (err) {
+//                 console.error(err);
+//                 document.getElementById("vehicleNo").value = "";
+//                 document.getElementById("vehicleError").innerText = "OCR failed. Please type vehicle number manually.";
+//             }
+
+//         }, "image/png");
+//     }
+// };
+
+// const uploadSnapshot = document.getElementById("uploadSnapshot");
+
+// uploadSnapshot.addEventListener("change", async (event) => {
+//     const file = event.target.files[0];
+//     if (!file) return;
+
+//     // Show preview
+//     const reader = new FileReader();
+//     reader.onload = e => {
+//         snapshotPhoto.src = e.target.result;
+//     };
+//     reader.readAsDataURL(file);
+
+//     // Indicate loading
+//     document.getElementById("vehicleNo").value = "Reading number plate...";
+//     document.getElementById("vehicleError").innerText = "";
+
+//     const formData = new FormData();
+//     formData.append("file", file, file.name);
+
+//     try {
+//         const response = await fetch("/api/extract_vehicle_number", {
+//             method: "POST",
+//             body: formData
+//         });
+
+//         const result = await response.json();
+
+//         if (!response.ok) {
+//             throw new Error(result.detail || "Vehicle detection failed");
+//         }
+
+//         if (result.vehicle_number) {
+//             document.getElementById("vehicleNo").value = result.vehicle_number;
+//         } else {
+//             document.getElementById("vehicleNo").value = "";
+//             document.getElementById("vehicleError").innerText = "Vehicle number not detected. Please enter manually.";
+//         }
+
+//     } catch (err) {
+//         console.error(err);
+//         document.getElementById("vehicleNo").value = "";
+//         document.getElementById("vehicleError").innerText = "OCR failed. Please type vehicle number manually.";
+//     }
+// });
+
+closeCamera.onclick=()=>{
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    cameraModal.style.display="none";
+};
+
+/* ---------------- GENERATE SLIP ---------------- */
+generateSlip.onclick=()=>{
+    if(tripRef.innerText==='---') return alert("Capture at least 1 photo to generate Request ID");
+    const genTs=new Date().toLocaleString();
+    generatedTime.innerText=genTs;
+    printTripCard();
+};
+
+/* ---------------- SAVE REQUEST ---------------- */
+// saveRequest.onclick=async()=>{
+//     if(tripRef.innerText==='---') return alert("Capture at least 1 photo to save request");
+
+//     const genTs=generatedTime.innerText || new Date().toLocaleString();
+//     generatedTime.innerText=genTs;
+
+//     const payload={
+//         trip_id: tripRef.innerText,
+//         entry_time: entryTime.innerText,
+//         generated_time: genTs,
+//         site: siteSelect.value,
+//         lane: laneSelect.value,
+//         entry_type: entryType.value,
+//         vehicle_number: vehicleNo.value,
+//         driver_name: driverName.value,
+//         driver_id_type: idType.value||null,
+//         driver_id_number: idNumber.value||null,
+//         driver_photo: driverPhoto.src,
+//         photo1_timestamp: photo1TimeStamp,
+//         photo2_timestamp: photo2TimeStamp,
+//         created_by: "{{ current_user.username if current_user else 'entry_officer' }}"
+//     };
+//     try{
+//         const response=await fetch("/api/entry/create-trip",{
+//             method:"POST",
+//             headers:{"Content-Type":"application/json"},
+//             body: JSON.stringify(payload)
+//         });
+//         const result=await response.json();
+//         if(response.ok){
+//             alert("Entry Saved ✔\nRequest ID: "+payload.trip_id);
+//         } else alert("Server Error: "+result.message);
+//     } catch(err){
+//         alert("API Connection Failed\nCheck network or backend service");
+//         console.error(err);
+//     }
+// };
+
+
+const saveLoader = document.getElementById("saveLoader");
+let isSaving = false;
+
+saveRequest.onclick = async () => {
+
+    if (isSaving) return; // block repeated click
+
+    if (tripRef.innerText === '---') {
+        alert("Capture at least 1 photo to save request");
+        return;
+    }
+
+    isSaving = true;
+    saveRequest.disabled = true;
+    saveRequest.innerText = "Saving...";
+    saveLoader.style.display = "flex";   // SHOW LOADER
+
+    const genTs = generatedTime.innerText || new Date().toLocaleString();
+    generatedTime.innerText = genTs;
+
+    const payload = {
+        trip_id: tripRef.innerText,
+        entry_time: entryTime.innerText,
+        generated_time: genTs,
+        site: siteSelect.value,
+        lane: laneSelect.value,
+        entry_type: entryType.value,
+        vehicle_number: vehicleNo.value,
+        driver_name: driverName.value,
+        driver_id_type: idType.value || null,
+        driver_id_number: idNumber.value || null,
+        driver_photo: driverPhoto.src,
+        photo1_timestamp: photo1TimeStamp,
+        photo2_timestamp: photo2TimeStamp,
+        created_by: "{{ current_user.username if current_user else 'entry_officer' }}"
+    };
+
+    try {
+
+        const response = await fetch("/api/entry/create-trip", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+            alert("Entry Saved ✔\nRequest ID: " + payload.trip_id);
+
+            // optional reset screen
+            location.reload();
+        } else {
+            alert("Server Error: " + (result.message || "Unknown error"));
+        }
+
+    } catch (err) {
+        alert("API Connection Failed\nCheck network or backend service");
+        console.error(err);
+
+    } finally {
+
+        // ALWAYS REMOVE LOADER
+        saveLoader.style.display = "none";
+        saveRequest.disabled = false;
+        saveRequest.innerText = "Save Request";
+        isSaving = false;
+    }
+};
+
+
+
+/* ---------------- PRINT FUNCTION ---------------- */
+function printTripCard(){
+    const tripHTML=tripCard.innerHTML;
+    const w=window.open();
+    w.document.write('<html><head><title>Entry Slip</title></head><body>');
+    w.document.write('<h2>Entry Slip</h2>');
+    w.document.write(tripHTML);
+    w.document.write('</body></html>');
+    w.document.close();
+    w.print();
+}
+
+</script>
+
+{% endblock %}

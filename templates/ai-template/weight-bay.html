@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% block title %}Weighbridge{% endblock %}
+{% block content %}
+
+<style>
+.weighing-screen{padding:20px;background:#f2f3f5;}
+.screen-header{background:#2b5ea8;color:#fff;padding:10px 15px;font-weight:600;display:flex;justify-content:space-between;border-radius:4px 4px 0 0;}
+.panel{background:#e7edf8;border:1px solid #c5cfdf;border-radius:0 0 6px 6px;padding:12px;}
+.panel-title{text-align:center;font-weight:600;padding:8px;background:#f2f5fb;border:1px solid #c5cfdf;margin-bottom:10px;}
+.form-row{display:flex;width:100%;gap:8px;margin-bottom:8px;}
+.form-row label{font-size:12px;align-self:center;width:50%;}
+.form-row input,.form-row select{height:26px;border:1px solid #9aa3b2;border-radius:3px;padding:4px 6px;font-size:12px;width:50%;}
+.weight-box{background:#4f8f6b;color:#fff;text-align:center;font-size:20px;font-weight:700;padding:14px;border-radius:4px;margin:12px 0;}
+.slip{background:#f2f5fb;border:1px solid #c5cfdf;border-radius:4px;margin-bottom:10px;}
+.slip-header{display:flex;justify-content:space-between;align-items:center;background:#e0e6f3;padding:6px 10px;border-bottom:1px solid #c5cfdf;font-weight:600;}
+.btn-capture{background:#4f8f6b;color:white;border:1px solid #3e7558;padding:5px 12px;font-size:12px;cursor:pointer;}
+.slip-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px;padding:8px;font-size:12px;}
+.slip-grid label{font-weight:600;}
+.actions{display:flex;justify-content:right;gap:12px;}
+.btn-print{background:#3a73c1;color:white;border:1px solid #2a5ea1;padding:6px 16px;font-size:12px;border-radius:3px;}
+.btn-confirm{background:#4f8f6b;color:white;border:1px solid #3e7558;padding:6px 16px;font-size:12px;border-radius:3px;}
+.amount-box{background:#fff3cd;border:1px solid #f0d98c;padding:10px;margin-top:10px;border-radius:4px;}
+</style>
+
+<main class="content weighing-screen">
+
+<div class="screen-header">
+    <span>Weighing Bay Operator Screen</span>
+    <span id="statusText">Waiting for Truck</span>
+</div>
+
+<div class="panel">
+
+<div class="panel-title">Trip Details</div>
+
+<div class="form-row">
+    <label>Vehicle Mode</label>
+    <select id="vehicleMode">
+        <option value="NORMAL">Normal Vehicle</option>
+        <option value="ERAWANNA">E-Rawanna Vehicle</option>
+    </select>
+
+    <label>Select Vehicle Type</label>
+    <select id="vehicleTypeSelect">
+        <option value="">-- Select Vehicle Type --</option>
+    </select>
+</div>
+
+<div class="form-row">
+<label>Select Trip ID</label>
+<select id="tripSelect">
+<option value="">-- Select Trip ID --</option>
+</select>
+</div>
+
+<div class="form-row">
+<label>Trip ID</label>
+<input id="tripId" placeholder="Scan Entry Slip" readonly>
+<label>Vehicle No</label>
+<input id="vehicleNo" readonly>
+</div>
+
+<div class="form-row">
+<label>Entry Type</label>
+<select id="entryType">
+<option value="">Select</option>
+<option value="NON_CUSTOMER">Non-Customer</option>
+<option value="CUSTOMER">Customer</option>
+<option value="INTERNAL">Internal</option>
+</select>
+
+<label>Price (₹/Ton)</label>
+<input id="vehiclePrice" value="0" readonly>
+</div>
+
+<!-- CUSTOMER SELECTION DYNAMIC -->
+<div class="form-row" id="customerRow" style="display:none;">
+<label>Select Customer</label>
+<select id="customerSelect">
+<option value="">-- Select Customer --</option>
+</select>
+<label>Payment Type</label>
+<input id="paymentType" readonly>
+</div>
+
+<!-- LIVE WEIGHT -->
+<div class="weight-box" hidden>
+LIVE WEIGHT : <span id="liveWeight">0</span> kg
+</div>
+
+<!-- EMPTY WEIGHT -->
+<div class="slip">
+<div class="slip-header">
+<span>Empty Truck (Tare Weight)</span>
+<button class="btn-capture" id="captureEmpty">Capture Empty</button>
+</div>
+
+<div class="slip-grid">
+<div><label>Tare Weight:</label> <span id="tareWeight">--</span> kg</div>
+<div><label>Time:</label> <span id="tareTime">--</span></div>
+</div>
+</div>
+
+<!-- LOADED WEIGHT -->
+<div class="slip">
+<div class="slip-header">
+<span>Loaded Truck (Gross Weight)</span>
+<button class="btn-capture" id="captureLoaded">Capture Loaded</button>
+</div>
+
+<div class="slip-grid">
+<div><label>Gross Weight:</label> <span id="grossWeight">--</span> kg</div>
+<div><label>Time:</label> <span id="grossTime">--</span></div>
+<div><label>Soil Weight:</label> <span id="netWeight">--</span> kg</div>
+</div>
+</div>
+
+<!-- AMOUNT CALCULATION -->
+<div class="amount-box">
+<b>Amount Calculation</b><br><br>
+Operational Amount : ₹ <span id="operationalAmount">0</span><br>
+Actual Amount : ₹ <span id="accountAmount">0</span>
+</div>
+
+<div class="actions">
+<button class="btn-confirm" id="confirmTrip">Confirm & Save</button>
+<button class="btn-print" onclick="window.print()">Print Weigh Slip</button>
+</div>
+
+</div>
+</main>
+<script>
+let tare = 0, gross = 0, vehicleCapacity = 0;
+
+// ---------------- LIVE WEIGHT SIMULATION ----------------
+setInterval(() => { 
+    document.getElementById("liveWeight").innerText = Math.floor(24000 + Math.random() * 8000);
+}, 1000);
+
+// ---------------- FETCH VEHICLE TYPES ----------------
+async function fetchVehicleTypes() {
+    const select = document.getElementById("vehicleTypeSelect");
+    try {
+        const res = await fetch("/vehicle-types");
+        const types = await res.json();
+        types.forEach(v => {
+            const opt = document.createElement("option");
+            opt.value = v.vehicle_type;
+            opt.dataset.capacity = v.rawan_capacity_tons;
+            opt.textContent = `${v.vehicle_type} (${v.description})`;
+            select.appendChild(opt);
+        });
+    } catch(err) { console.error(err); }
+}
+
+// ---------------- FETCH TRIP LIST ----------------
+async function fetchTripList() {
+    try {
+        const res = await fetch("/entry/list");
+        const data = await res.json();
+        const tripSelect = document.getElementById("tripSelect");
+        data.data.forEach(trip => {
+            const opt = document.createElement("option");
+            opt.value = trip.request_id;
+            opt.textContent = `${trip.request_id} | ${trip.vehicle_no} | ${trip.driver_name}`;
+            tripSelect.appendChild(opt);
+        });
+    } catch(err) { console.error(err); }
+}
+
+// ---------------- FETCH TRIP DETAILS ----------------
+async function fetchTripDetails(tripRef) {
+    if(!tripRef) return;
+    try {
+        const res = await fetch(`/entry/details/${tripRef}`);
+        const result = await res.json();
+        if(result.status !== "success") return;
+        const trip = result.data;
+
+        document.getElementById("tripId").value = trip.request_id;
+        document.getElementById("vehicleNo").value = trip.vehicle_number;
+        document.getElementById("entryType").value = trip.entry_type;
+        document.getElementById("customerRow").style.display = "none";
+        document.getElementById("customerSelect").innerHTML = '<option value="">-- Select Customer --</option>';
+        document.getElementById("paymentType").value = "";
+        document.getElementById("vehiclePrice").value = 0;
+        tare = 0; gross = 0;
+        document.getElementById("tareWeight").innerText = "--";
+        document.getElementById("grossWeight").innerText = "--";
+        document.getElementById("netWeight").innerText = "--";
+        document.getElementById("operationalAmount").innerText = "0";
+        document.getElementById("accountAmount").innerText = "0";
+
+        document.getElementById("statusText").innerText = "Truck On Weighbridge";
+        const captureEmptyBtn = document.getElementById("captureEmpty");
+        const captureLoadedBtn = document.getElementById("captureLoaded");
+
+        if(trip.is_empty === 1 && trip.tare_weight === 0) {
+            captureEmptyBtn.style.display = "inline-block";
+            captureLoadedBtn.style.display = "none";
+        } else if(trip.is_empty === 1 && trip.tare_weight > 0) {
+            captureEmptyBtn.style.display = "none";
+            captureLoadedBtn.style.display = "inline-block";
+
+            if(trip.tare_weight) {
+                tare = trip.tare_weight;
+                document.getElementById("tareWeight").innerText = tare;
+                document.getElementById("tareTime").innerText = trip.tare_time || "--";
+            }
+
+            if(trip.gross_weight) {
+                gross = trip.gross_weight;
+                document.getElementById("grossWeight").innerText = gross;
+                document.getElementById("grossTime").innerText = trip.gross_time || "--";
+                const net = Math.abs(gross - tare);
+                document.getElementById("netWeight").innerText = net;
+                calculateAmount(net);
+                document.getElementById("statusText").innerText = "Weight Completed";
+            }
+        } else {
+            captureEmptyBtn.style.display = "none";
+            captureLoadedBtn.style.display = "inline-block";
+
+            if(trip.tare_weight) {
+                tare = trip.tare_weight;
+                document.getElementById("tareWeight").innerText = tare;
+                document.getElementById("tareTime").innerText = trip.tare_time || "--";
+            }
+
+            if(trip.gross_weight) {
+                gross = trip.gross_weight;
+                document.getElementById("grossWeight").innerText = gross;
+                document.getElementById("grossTime").innerText = trip.gross_time || "--";
+                const net = Math.abs(gross - tare);
+                document.getElementById("netWeight").innerText = net;
+                calculateAmount(net);
+                document.getElementById("statusText").innerText = "Weight Completed";
+            }
+        }
+
+
+        handleEntryTypeChange(trip.entry_type);
+
+    } catch(err) { console.error(err); }
+}
+
+
+// ---------------- FETCH PRICE ----------------
+async function fetchPrice(entryType, isErawanna = false) {
+    try {
+        const res = await fetch("/get_price", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ customer_type: entryType, is_erawanna: isErawanna })
+        });
+        const data = await res.json();
+        return data.price || 0;
+    } catch(err) { console.error(err); return 0; }
+}
+
+// ---------------- FETCH CUSTOMER MASTER ----------------
+async function fetchCustomers() {
+    try {
+        const res = await fetch("/api/customers");
+        const data = await res.json();
+        return data || [];
+    } catch(err) { return []; }
+}
+
+// ---------------- HANDLE ENTRY TYPE CHANGE ----------------
+async function handleEntryTypeChange(entryType) {
+    const isErawanna = document.getElementById("vehicleMode").value === "ERAWANNA";
+    document.getElementById("vehiclePrice").value = 0;
+
+    if(entryType === "CUSTOMER") {
+        const customers = await fetchCustomers();
+        const select = document.getElementById("customerSelect");
+        select.innerHTML = '<option value="">-- Select Customer --</option>';
+        customers.forEach(c => {
+            const opt = document.createElement("option");
+            opt.value = c.customer_id;
+            opt.textContent = c.name;
+            select.appendChild(opt);
+        });
+        document.getElementById("customerRow").style.display = "flex";
+    } else {
+        document.getElementById("customerRow").style.display = "none";
+        const price = await fetchPrice(entryType, isErawanna);
+        document.getElementById("vehiclePrice").value = price;
+    }
+}
+
+// ---------------- HANDLE CUSTOMER CHANGE ----------------
+async function handleCustomerChange(customerId) {
+    if(!customerId) return;
+    try {
+        const res = await fetch(`/api/customers/${customerId}`);
+        const customer = await res.json();
+        document.getElementById("paymentType").value = customer.payment_type;
+
+        const isErawanna = document.getElementById("vehicleMode").value === "ERAWANNA";
+        const price = isErawanna ? customer.e_rawanna_price : customer.rawanna_price;
+        document.getElementById("vehiclePrice").value = price;
+
+        const net = parseInt(document.getElementById("netWeight").innerText) || 0;
+        if(net > 0) calculateAmount(net);
+    } catch(err) { console.error(err); }
+}
+
+// ---------------- CALCULATE AMOUNT ----------------
+function calculateAmount(netWeightValue) {
+    const pricePerTon = parseFloat(document.getElementById("vehiclePrice").value) || 0;
+    const isErawanna = document.getElementById("vehicleMode").value === "ERAWANNA";
+    const operational = isErawanna ? vehicleCapacity * pricePerTon : 0;
+    const actual = netWeightValue * pricePerTon;
+
+    document.getElementById("operationalAmount").innerText = Math.round(operational);
+    document.getElementById("accountAmount").innerText = Math.round(actual);
+}
+
+// ---------------- INIT ----------------
+fetchVehicleTypes();
+fetchTripList();
+document.getElementById("entryType").value = "NON_CUSTOMER";
+handleEntryTypeChange("NON_CUSTOMER");
+
+// ---------------- EVENT LISTENERS ----------------
+document.getElementById("tripSelect").onchange = async function(){ await fetchTripDetails(this.value); };
+document.getElementById("entryType").onchange = async function(){ await handleEntryTypeChange(this.value); };
+document.getElementById("customerSelect").onchange = async function(){ await handleCustomerChange(this.value); };
+document.getElementById("vehicleTypeSelect").onchange = function() {
+    const selected = this.selectedOptions[0];
+    vehicleCapacity = parseFloat(selected.dataset.capacity) || 1;
+    const net = parseInt(document.getElementById("netWeight").innerText) || 1;
+    if(net > 0) calculateAmount(net);
+};
+document.getElementById("vehicleMode").onchange = document.getElementById("vehicleTypeSelect").onchange;
+
+// ---------------- CAPTURE WEIGHTS ----------------
+document.getElementById("captureEmpty").onclick = () => {
+    tare = parseInt(document.getElementById("liveWeight").innerText);
+    document.getElementById("tareWeight").innerText = tare;
+    document.getElementById("tareTime").innerText = new Date().toLocaleString();
+    document.getElementById("statusText").innerText = "Truck Sent For Loading";
+
+    // Disable after capture
+    document.getElementById("captureEmpty").disabled = true;
+    document.getElementById("captureLoaded").disabled = false;
+};
+
+document.getElementById("captureLoaded").onclick = () => {
+    if(tare === 0){ alert("Capture Empty Weight First!"); return; }
+    gross = parseInt(document.getElementById("liveWeight").innerText);
+    document.getElementById("grossWeight").innerText = gross;
+    document.getElementById("grossTime").innerText = new Date().toLocaleString();
+    const net = Math.abs(gross - tare);
+    document.getElementById("netWeight").innerText = net;
+    calculateAmount(net);
+    document.getElementById("statusText").innerText = "Weight Completed";
+
+    // Disable after capture
+    document.getElementById("captureLoaded").disabled = true;
+};
+
+
+// ---------------- CONFIRM & SAVE TRIP + ACCOUNT ----------------
+document.getElementById("confirmTrip").onclick = async () => {
+    // if(tare === 0 || gross === 0) { alert("Weight capture incomplete"); return; }
+
+    const netWeight = Math.abs(gross - tare);
+    const operationalAmount = parseInt(document.getElementById("operationalAmount").innerText);
+    const accountingAmount = parseInt(document.getElementById("accountAmount").innerText);
+
+    const tripPayload = {
+        trip_ref: document.getElementById("tripId").value,
+        vehicle_number: document.getElementById("vehicleNo").value,
+        entry_type: document.getElementById("entryType").value,
+        vehicle_type: document.getElementById("vehicleTypeSelect").value,
+        vehicle_mode: document.getElementById("vehicleMode").value,
+        customer_id: document.getElementById("customerSelect").value || null,
+        tare_weight: tare,
+        tare_time: new Date().toISOString(),
+        gross_weight: gross,
+        gross_time: new Date().toISOString(),
+        net_weight: netWeight,
+        operational_amount: operationalAmount,
+        accounting_amount: accountingAmount,
+        captured_at: new Date().toISOString()
+    };
+
+    try {
+        // Save to weighbridge table
+        const res1 = await fetch("/api/weighbridge/save-trip", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(tripPayload)
+        });
+        const result1 = await res1.json();
+        if(result1.status !== "success"){ alert("Weighbridge save failed: " + result1.message); return; }
+
+        // Save to account table
+        const accountPayload = {
+            trip_ref: tripPayload.trip_ref,
+            vehicle_number: tripPayload.vehicle_number,
+            vehicle_type: tripPayload.vehicle_type,
+            vehicle_mode: tripPayload.vehicle_mode,
+            driver_name: result1.data?.driver_name || "N/A",
+            customer_id: tripPayload.customer_id,
+            payment_type: document.getElementById("paymentType").value || "Cash",
+            entry_type: tripPayload.entry_type,
+            is_erawanna: tripPayload.vehicle_mode === "ERAWANNA",
+            operational_amount: operationalAmount,
+            accounting_amount: accountingAmount,
+            created_at: new Date().toISOString()
+        };
+
+        const res2 = await fetch("/api/account/save", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(accountPayload)
+        });
+        const result2 = await res2.json();
+
+        if(result2.status === "success") {
+            alert("Trip and Account details saved successfully ✔");
+            location.reload();
+        } else {
+            alert("Account save failed: " + result2.message);
+        }
+
+    } catch(err) {
+        alert("Error saving trip/account: " + err.message);
+    }
+};
+</script>
+
+
+{% endblock %}
